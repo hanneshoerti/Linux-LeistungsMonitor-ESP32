@@ -22,9 +22,9 @@ pub struct Gpu {
     pub load: Option<f32>,
     pub temp: Option<f32>,
     pub watt: Option<f32>,
-    /// Prozent bei NVIDIA
+    /// Prozent, nur NVIDIA
     pub fan_pct: Option<u32>,
-    /// Umdrehungen pro Minute bei Intel Arc
+    /// Umdrehungen pro Minute, falls der Treiber sie liefert
     pub fan: Option<u32>,
     pub mhz: Option<u32>,
     pub vram_used: Option<u32>,
@@ -299,7 +299,7 @@ fn nvidia_sample(nvml: &nvml_wrapper::Nvml) -> Option<Gpu> {
         temp: d.temperature(TemperatureSensor::Gpu).ok().map(|t| t as f32),
         watt: d.power_usage().ok().map(|mw| mw as f32 / 1000.0),
         fan_pct: d.fan_speed(0).ok(),
-        fan: None,
+        fan: d.fan_speed_rpm(0).ok(), // braucht einen neueren Treiber
         mhz: d.clock_info(Clock::Graphics).ok(),
         vram_used: mem.as_ref().map(|m| (m.used / 1048576) as u32),
         vram_total: mem.as_ref().map(|m| (m.total / 1048576) as u32),

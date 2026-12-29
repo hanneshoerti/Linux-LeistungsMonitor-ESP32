@@ -116,7 +116,7 @@ impl App {
                 ui.label(opt(g.load, "%"));
                 ui.label(opt(g.temp, "°C"));
                 ui.label(opt(g.watt, "W"));
-                ui.label(if g.fan_pct.is_some() { opt(g.fan_pct, "%") } else { opt(g.fan, "U/min") });
+                ui.label(if g.fan.is_some() { opt(g.fan, "U/min") } else { opt(g.fan_pct, "%") });
                 ui.end_row();
             }
         });

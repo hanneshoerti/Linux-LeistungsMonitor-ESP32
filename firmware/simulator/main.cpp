@@ -2,6 +2,7 @@
 //   sim bilder <ordner>            alle Ansichten als PPM speichern
 //   sim server <datei.ppm> <sek>   wie das Display auf Port 4210 antworten
 #include "../leistungsmonitor/src/ui.h"
+#include "../leistungsmonitor/src/version.h"
 #include <arpa/inet.h>
 #include <lvgl.h>
 #include <poll.h>
@@ -60,24 +61,26 @@ static void a_bright(uint8_t) {}
 
 static int shots(const std::string &dir) {
   DeviceInfo i;
-  strcpy(i.ssid, "FRITZ!Box Büro"); strcpy(i.ip, "192.168.178.42"); strcpy(i.password, "48213907"); strcpy(i.fw, "1.0.0");
+  strcpy(i.ssid, "FRITZ!Box Büro"); strcpy(i.ip, "192.168.178.42"); strcpy(i.password, "48213907"); strcpy(i.fw, FW_VERSION);
   ui_info(i);
   ui_show_dashboard(); run(100); save(dir + "/01-warten.ppm");
   Stats s;
   CHECK(!parse_stats("kaputt", s));
   CHECK(!parse_stats("{\"v\":2}", s));
   CHECK(parse_stats("{\"v\":1,\"host\":\"gaming-pc\",\"cpu\":{\"name\":\"Core i7-12700K\",\"load\":47.4,\"temp\":63,\"watt\":88.2,\"fan\":1240,\"mhz\":4900},"
-    "\"gpu\":{\"name\":\"RTX 4070\",\"load\":98,\"temp\":81,\"watt\":196,\"fan_pct\":54,\"fan\":null,\"mhz\":2745,\"vram_used\":8420,\"vram_total\":12282},"
+    "\"gpu\":{\"name\":\"RTX 4070\",\"load\":98,\"temp\":81,\"watt\":196,\"fan_pct\":54,\"fan\":1580,\"mhz\":2745,\"vram_used\":8420,\"vram_total\":12282},"
     "\"ram\":{\"used\":15974,\"total\":31980},\"fps\":144}", s));
-  CHECK(lroundf(s.cpu_load) == 47 && s.gpu_fan_is_pct && s.fps == 144);
+  CHECK(lroundf(s.cpu_load) == 47 && !s.gpu_fan_is_pct && s.gpu_fan == 1580 && s.fps == 144);
   ui_stats(s); strcpy(i.pc, s.host); ui_info(i); run(100);
   save(dir + "/02-dashboard.ppm");
-  swipe(-240); save(dir + "/03-details.ppm");
-  swipe(-240); save(dir + "/04-info.ppm");
-  swipe(240); swipe(240);
-  CHECK(parse_stats("{\"v\":1,\"host\":\"x\",\"cpu\":{\"name\":\"Core i5\",\"load\":100,\"temp\":100,\"watt\":null},\"gpu\":{\"name\":\"Intel Grafik\",\"load\":3,\"temp\":null},\"ram\":{\"used\":127000,\"total\":128000},\"fps\":null}", s));
+  swipe(-240); save(dir + "/03-info.ppm");
+  swipe(240);
+  CHECK(parse_stats("{\"v\":1,\"host\":\"x\",\"cpu\":{\"name\":\"Core i5\",\"load\":100,\"temp\":52,\"watt\":null},\"gpu\":{\"name\":\"Intel Grafik\",\"load\":3,\"temp\":null},\"ram\":{\"used\":127000,\"total\":128000},\"fps\":null}", s));
   CHECK(isnan(s.cpu_watt) && isnan(s.fps));
   ui_stats(s); save(dir + "/05-ohne-nvidia.ppm");
+  CHECK(parse_stats("{\"v\":1,\"cpu\":{\"load\":100,\"temp\":100,\"watt\":253,\"mhz\":5800,\"fan\":2100},\"gpu\":{\"load\":100,\"temp\":68,\"watt\":450,\"mhz\":2900,\"fan_pct\":100},\"ram\":{\"used\":25000,\"total\":32000},\"fps\":1240}", s));
+  CHECK(s.gpu_fan_is_pct && s.gpu_fan == 100);
+  ui_stats(s); save(dir + "/04-volllast.ppm");
   ui_message("Verbinde …", "FRITZ!Box Büro", -1); save(dir + "/06-verbinden.ppm");
   ui_message("Update läuft", "Bitte nicht ausschalten.", 63); save(dir + "/07-update.ppm");
   ui_wifi_searching(true); run(300); save(dir + "/08-suche.ppm");

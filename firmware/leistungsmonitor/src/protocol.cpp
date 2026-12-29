@@ -27,9 +27,10 @@ bool parse_stats(const char *json, Stats &out) {
     s.gpu_load = num(g["load"]);
     s.gpu_temp = num(g["temp"]);
     s.gpu_watt = num(g["watt"]);
-    s.gpu_fan = num(g["fan_pct"]);
-    s.gpu_fan_is_pct = !isnan(s.gpu_fan);
-    if (!s.gpu_fan_is_pct) s.gpu_fan = num(g["fan"]);
+    // Ältere NVIDIA-Treiber liefern nur Prozent
+    s.gpu_fan = num(g["fan"]);
+    s.gpu_fan_is_pct = isnan(s.gpu_fan) && !isnan(num(g["fan_pct"]));
+    if (s.gpu_fan_is_pct) s.gpu_fan = num(g["fan_pct"]);
     s.gpu_mhz = num(g["mhz"]);
     s.vram_used = num(g["vram_used"]);
     s.vram_total = num(g["vram_total"]);

@@ -22,20 +22,16 @@ static const lv_color_t TRACK = LV_COLOR_MAKE(0x2C, 0x2C, 0x2A);
 static const lv_color_t PANEL = LV_COLOR_MAKE(0x1C, 0x1C, 0x1A);
 static const lv_color_t C_CPU = LV_COLOR_MAKE(0x39, 0x87, 0xE5);
 static const lv_color_t C_GPU = LV_COLOR_MAKE(0x19, 0x9E, 0x70);
-static const lv_color_t C_MEM = LV_COLOR_MAKE(0x8A, 0x89, 0x83);
-static const lv_color_t WARN = LV_COLOR_MAKE(0xFA, 0xB2, 0x19);
-static const lv_color_t CRIT = LV_COLOR_MAKE(0xF0, 0x5A, 0x5A);
 
 static UiActions act;
 
-struct Gauge { lv_obj_t *box, *arc, *value, *temp; };
+struct Gauge { lv_obj_t *box, *arc, *value, *temp, *rows[3], *units[3]; };
 struct Bar { lv_obj_t *box, *text, *bar; };
 
-static lv_obj_t *scr_main, *tiles, *dots[3], *waiting, *wait_ip;
+static lv_obj_t *scr_main, *tiles, *dots[2], *waiting, *wait_ip;
 static Gauge g_cpu, g_gpu;
 static Bar b_ram, b_vram;
 static lv_obj_t *fps_value, *fps_unit;
-static lv_obj_t *d_cpu_name, *d_gpu_name, *d_cpu[3], *d_gpu[3], *d_gpu_panel;
 static lv_obj_t *i_pc, *i_ssid, *i_ip, *i_pass, *i_fw;
 static lv_obj_t *scr_msg, *msg_title, *msg_text, *msg_bar;
 static lv_obj_t *scr_wifi, *wifi_back, *wifi_hint, *wifi_list, *wifi_spin;
@@ -98,18 +94,34 @@ static void gb(char *b, size_t n, float mb) {
 }
 
 static lv_color_t temp_color(float t) {
-  if (t >= 90) return CRIT;
-  if (t >= 80) return WARN;
-  return INK;
+  if (isnan(t)) return MUTED;
+  if (t >= 85) return lv_color_hex(0xFF4D4D);
+  if (t >= 75) return lv_color_hex(0xFF8C1A);
+  if (t >= 60) return lv_color_hex(0xFFD60A);
+  return lv_color_hex(0x2FD04A);
+}
+
+static lv_color_t load_color(float pct) {
+  if (pct >= 90) return lv_color_hex(0xE5383B);
+  if (pct >= 75) return lv_color_hex(0xFF8C1A);
+  if (pct >= 50) return lv_color_hex(0xFFD60A);
+  return lv_color_hex(0x0AAC23);
+}
+
+static lv_color_t fill_color(int pct) {
+  if (pct >= 90) return lv_color_hex(0xE5383B);
+  if (pct >= 75) return lv_color_hex(0xFAB219);
+  return lv_color_hex(0x0AAC23);
 }
 
 // ---------- Seite 1: Dashboard ----------
 
-static Gauge gauge(lv_obj_t *p, int x, const char *name, lv_color_t color) {
+static Gauge gauge(lv_obj_t *p, int x, const char *name) {
   Gauge g;
-  g.box = box(p, x, 14, 164, 222);
+  g.box = box(p, x, 8, 168, 262);
   g.arc = lv_arc_create(g.box);
-  lv_obj_set_size(g.arc, 164, 164);
+  lv_obj_set_size(g.arc, 160, 160);
+  lv_obj_align(g.arc, LV_ALIGN_TOP_MID, 0, 0);
   lv_arc_set_rotation(g.arc, 135);
   lv_arc_set_bg_angles(g.arc, 0, 270);
   lv_arc_set_range(g.arc, 0, 100);
@@ -118,38 +130,47 @@ static Gauge gauge(lv_obj_t *p, int x, const char *name, lv_color_t color) {
   lv_obj_set_style_arc_width(g.arc, 12, LV_PART_MAIN);
   lv_obj_set_style_arc_width(g.arc, 12, LV_PART_INDICATOR);
   lv_obj_set_style_arc_color(g.arc, TRACK, LV_PART_MAIN);
-  lv_obj_set_style_arc_color(g.arc, color, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(g.arc, load_color(0), LV_PART_INDICATOR);
+  lv_obj_align(label(g.arc, &font_20, MUTED, name), LV_ALIGN_TOP_MID, 0, 24);
   g.value = label(g.arc, &font_48, INK, "–");
-  lv_obj_align(g.value, LV_ALIGN_CENTER, 0, -6);
-  lv_obj_align(label(g.arc, &font_20, MUTED, "%"), LV_ALIGN_CENTER, 0, 32);
-  lv_obj_align(label(g.arc, &font_20, INK, name), LV_ALIGN_BOTTOM_MID, 0, -4);
-  g.temp = label(g.box, &font_28, INK, "–");
-  lv_obj_align(g.temp, LV_ALIGN_BOTTOM_MID, 0, -10);
+  lv_obj_align(g.value, LV_ALIGN_CENTER, 0, 0);
+  g.temp = label(g.arc, &font_28, MUTED, "–");
+  lv_obj_align(g.temp, LV_ALIGN_BOTTOM_MID, 0, -6);
+  const char *units[] = {"W", "MHz", "U/min"};
+  for (int i = 0; i < 3; i++) {
+    lv_obj_t *r = box(g.box, 0, 166 + i * 31, 168, 30);
+    g.rows[i] = label(r, &font_28, INK, "–");
+    lv_obj_align(g.rows[i], LV_ALIGN_TOP_RIGHT, -72, 0);
+    g.units[i] = label(r, &font_20, MUTED, units[i]);
+    lv_obj_align(g.units[i], LV_ALIGN_TOP_LEFT, 104, 6);
+  }
   return g;
 }
 
-static void gauge_set(Gauge &g, float load, float temp) {
-  num(g.value, load, "");
+static void gauge_set(Gauge &g, float load, float temp, float watt, float mhz, float fan, bool fan_is_pct) {
+  num(g.value, load, "%");
   lv_arc_set_value(g.arc, isnan(load) ? 0 : (int)lroundf(load));
-  char b[24];
-  if (isnan(temp)) snprintf(b, sizeof b, "– °C");
-  else snprintf(b, sizeof b, "%s%d °C", temp >= 80 ? "! " : "", (int)lroundf(temp));
-  set(g.temp, b);
-  lv_obj_set_style_text_color(g.temp, temp_color(isnan(temp) ? 0 : temp), 0);
+  lv_obj_set_style_arc_color(g.arc, load_color(isnan(load) ? 0 : load), LV_PART_INDICATOR);
+  num(g.temp, temp, " °C");
+  lv_obj_set_style_text_color(g.temp, temp_color(temp), 0);
+  num(g.rows[0], watt, "");
+  num(g.rows[1], mhz, "");
+  num(g.rows[2], fan, "");
+  set(g.units[2], fan_is_pct ? "%" : "U/min");
 }
 
 static Bar meter(lv_obj_t *p, int y, const char *name) {
   Bar b;
-  b.box = box(p, 16, y, 336, 50);
+  b.box = box(p, 14, y, 340, 42);
   label(b.box, &font_20, INK, name);
   b.text = label(b.box, &font_20, MUTED, "–");
   lv_obj_align(b.text, LV_ALIGN_TOP_RIGHT, 0, 0);
   b.bar = lv_bar_create(b.box);
-  lv_obj_set_size(b.bar, 336, 12);
-  lv_obj_align(b.bar, LV_ALIGN_BOTTOM_MID, 0, -6);
+  lv_obj_set_size(b.bar, 340, 10);
+  lv_obj_align(b.bar, LV_ALIGN_TOP_MID, 0, 27);
   lv_obj_set_style_bg_color(b.bar, TRACK, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(b.bar, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(b.bar, C_MEM, LV_PART_INDICATOR);
+  lv_obj_set_style_bg_color(b.bar, fill_color(0), LV_PART_INDICATOR);
   lv_obj_set_style_radius(b.bar, 4, LV_PART_MAIN);
   lv_obj_set_style_radius(b.bar, 4, LV_PART_INDICATOR);
   return b;
@@ -168,14 +189,15 @@ static void meter_set(Bar &b, float used, float total) {
   snprintf(s, sizeof s, "%s / %s GB   %d %%", u, t, pct);
   set(b.text, s);
   lv_bar_set_value(b.bar, pct, LV_ANIM_OFF);
+  lv_obj_set_style_bg_color(b.bar, fill_color(pct), LV_PART_INDICATOR);
 }
 
 static void build_dashboard(lv_obj_t *p) {
-  g_cpu = gauge(p, 12, "CPU", C_CPU);
-  g_gpu = gauge(p, 192, "GPU", C_GPU);
-  b_ram = meter(p, 238, "RAM");
-  b_vram = meter(p, 296, "VRAM");
-  lv_obj_t *f = box(p, 16, 356, 336, 62);
+  g_cpu = gauge(p, 10, "CPU");
+  g_gpu = gauge(p, 190, "GPU");
+  b_ram = meter(p, 278, "RAM");
+  b_vram = meter(p, 324, "VRAM");
+  lv_obj_t *f = box(p, 14, 370, 340, 56);
   lv_obj_set_flex_flow(f, LV_FLEX_FLOW_ROW);
   lv_obj_set_flex_align(f, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(f, 10, 0);
@@ -184,31 +206,7 @@ static void build_dashboard(lv_obj_t *p) {
   lv_obj_set_style_pad_bottom(fps_unit, 8, 0);
 }
 
-// ---------- Seite 2: Details ----------
-
-static lv_obj_t *detail_panel(lv_obj_t *p, int y, lv_color_t color, lv_obj_t **name, lv_obj_t **vals) {
-  lv_obj_t *b = box(p, 12, y, 344, 194);
-  lv_obj_set_style_bg_color(b, PANEL, 0);
-  lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(b, 18, 0);
-  lv_obj_t *mark = box(b, 18, 19, 8, 22);
-  lv_obj_set_style_bg_color(mark, color, 0);
-  lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
-  lv_obj_set_style_radius(mark, 4, 0);
-  *name = label(b, &font_20, INK, "–");
-  lv_obj_set_pos(*name, 36, 17);
-  lv_obj_set_width(*name, 290);
-  lv_label_set_long_mode(*name, LV_LABEL_LONG_DOT);
-  const char *rows[] = {"Leistung", "Takt", "Lüfter"};
-  for (int i = 0; i < 3; i++) {
-    lv_obj_set_pos(label(b, &font_20, MUTED, rows[i]), 18, 62 + i * 42);
-    vals[i] = label(b, &font_28, INK, "–");
-    lv_obj_align(vals[i], LV_ALIGN_TOP_RIGHT, -18, 57 + i * 42);
-  }
-  return b;
-}
-
-// ---------- Seite 3: Info ----------
+// ---------- Seite 2: Info ----------
 
 static void on_wifi(lv_event_t *) { act.scan(); }
 static void on_bright(lv_event_t *e) { act.brightness(lv_slider_get_value(lv_event_get_target(e))); }
@@ -251,7 +249,7 @@ static void build_info(lv_obj_t *p, uint8_t brightness) {
 
 static void on_tile(lv_event_t *) {
   int n = lv_obj_get_index(lv_tileview_get_tile_act(tiles));
-  for (int i = 0; i < 3; i++) lv_obj_set_style_bg_color(dots[i], i == n ? INK : TRACK, 0);
+  for (int i = 0; i < 2; i++) lv_obj_set_style_bg_color(dots[i], i == n ? INK : TRACK, 0);
 }
 
 static void build_main(uint8_t brightness) {
@@ -261,13 +259,10 @@ static void build_main(uint8_t brightness) {
   lv_obj_set_scrollbar_mode(tiles, LV_SCROLLBAR_MODE_OFF);
   lv_obj_t *t1 = lv_tileview_add_tile(tiles, 0, 0, LV_DIR_HOR);
   lv_obj_t *t2 = lv_tileview_add_tile(tiles, 1, 0, LV_DIR_HOR);
-  lv_obj_t *t3 = lv_tileview_add_tile(tiles, 2, 0, LV_DIR_HOR);
   build_dashboard(t1);
-  detail_panel(t2, 14, C_CPU, &d_cpu_name, d_cpu);
-  d_gpu_panel = detail_panel(t2, 220, C_GPU, &d_gpu_name, d_gpu);
-  build_info(t3, brightness);
-  for (int i = 0; i < 3; i++) {
-    dots[i] = box(scr_main, 160 + i * 20, 430, 8, 8);
+  build_info(t2, brightness);
+  for (int i = 0; i < 2; i++) {
+    dots[i] = box(scr_main, 170 + i * 20, 434, 8, 8);
     lv_obj_set_style_radius(dots[i], 4, 0);
     lv_obj_set_style_bg_opa(dots[i], LV_OPA_COVER, 0);
   }
@@ -462,23 +457,14 @@ void ui_init(const UiActions &actions, uint8_t brightness) {
 
 void ui_stats(const Stats &s) {
   lv_obj_add_flag(waiting, LV_OBJ_FLAG_HIDDEN);
-  gauge_set(g_cpu, s.cpu_load, s.cpu_temp);
-  gauge_set(g_gpu, s.gpu_load, s.gpu_temp);
+  gauge_set(g_cpu, s.cpu_load, s.cpu_temp, s.cpu_watt, s.cpu_mhz, s.cpu_fan, false);
+  gauge_set(g_gpu, s.gpu_load, s.gpu_temp, s.gpu_watt, s.gpu_mhz, s.gpu_fan, s.gpu_fan_is_pct);
   meter_set(b_ram, s.ram_used, s.ram_total);
   // Die eingebaute Grafik nutzt den normalen RAM, dann entfällt der Balken
   if (isnan(s.vram_total)) lv_obj_add_flag(b_vram.box, LV_OBJ_FLAG_HIDDEN);
   else lv_obj_clear_flag(b_vram.box, LV_OBJ_FLAG_HIDDEN);
   meter_set(b_vram, s.vram_used, s.vram_total);
   num(fps_value, s.fps, "");
-
-  set(d_cpu_name, s.cpu_name);
-  num(d_cpu[0], s.cpu_watt, " W");
-  num(d_cpu[1], s.cpu_mhz, " MHz");
-  num(d_cpu[2], s.cpu_fan, " U/min");
-  set(d_gpu_name, s.has_gpu ? s.gpu_name : "Keine GPU erkannt");
-  num(d_gpu[0], s.gpu_watt, " W");
-  num(d_gpu[1], s.gpu_mhz, " MHz");
-  num(d_gpu[2], s.gpu_fan, s.gpu_fan_is_pct ? " %" : " U/min");
 }
 
 void ui_no_pc() { lv_obj_clear_flag(waiting, LV_OBJ_FLAG_HIDDEN); }

@@ -14,7 +14,9 @@ Zeigt die Werte deines Gaming-PCs auf einem **Waveshare ESP32-S3-Touch-AMOLED-1.
 | RAM | Linux-Kernel | keine |
 | FPS | MangoHud | Startoption im Spiel, siehe unten |
 
-Fehlt ein Wert, zeigt das Display einen Strich.
+Fehlt ein Wert, zeigt das Display einen Strich. Der GPU-Lüfter erscheint in U/min, bei älteren NVIDIA-Treibern in Prozent.
+
+Die runden Anzeigen sind grün, ab 50 % Auslastung gelb, ab 75 % orange und ab 90 % rot. Die Temperatur ist grün, ab 60 °C gelb, ab 75 °C orange und ab 85 °C rot. Die Balken für RAM und VRAM sind grün, ab 75 % gelb und ab 90 % rot.
 
 ## 1. Display zum ersten Mal flashen
 
@@ -77,7 +79,7 @@ sudo rm /etc/udev/rules.d/70-leistungsmonitor.rules
 
 ## 4. Weboberfläche und Updates
 
-Wische am Display auf die dritte Seite. Dort stehen Adresse und Passwort. Öffne die Adresse im Browser und melde dich als `admin` an. Du kannst dort WLANs verwalten, die Helligkeit einstellen und Updates einspielen.
+Wische am Display auf die zweite Seite. Dort stehen Adresse und Passwort. Öffne die Adresse im Browser und melde dich als `admin` an. Du kannst dort WLANs verwalten, die Helligkeit einstellen und Updates einspielen.
 
 Für ein Update wählst du `leistungsmonitor-update.bin`. Fremde Dateien lehnt das Display ab. Startet eine neue Firmware nicht richtig, kehrt es zur vorherigen zurück. Lass es deshalb nach einem Update mindestens 20 Sekunden eingeschaltet.
 
