@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Leistungsmonitor
+Comment=PC-Werte auf dem ESP32-Display anzeigen
+Exec=leistungsmonitor
+Icon=leistungsmonitor
+Categories=System;Monitor;
+Terminal=false
+StartupWMClass=leistungsmonitor

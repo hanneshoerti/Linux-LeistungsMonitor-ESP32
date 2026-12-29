@@ -1,0 +1,6 @@
+/pc-app/target/
+/build/
+/dist/
+/.tools/
+__pycache__/
+/firmware/leistungsmonitor/build/

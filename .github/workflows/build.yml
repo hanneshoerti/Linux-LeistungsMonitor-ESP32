@@ -1,0 +1,34 @@
+name: Bauen
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # nur für das Anlegen der Veröffentlichung bei einem Tag
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y squashfs-tools
+      - run: pip install --break-system-packages ziglang cargo-zigbuild
+      - run: rustup toolchain install stable --target x86_64-unknown-linux-gnu && rustup default stable
+      - run: cargo test --locked
+        working-directory: pc-app
+      - run: ./scripts/build-appimage.sh
+      - run: ./scripts/build-firmware.sh
+      - name: Oberfläche im Simulator prüfen
+        run: |
+          cmake -S firmware/simulator -B build/sim && cmake --build build/sim -j4
+          mkdir -p build/bilder && ./build/sim/sim bilder build/bilder
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leistungsmonitor
+          path: dist/*
+      - if: startsWith(github.ref, 'refs/tags/')
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

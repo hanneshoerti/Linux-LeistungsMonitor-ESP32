@@ -1,0 +1,19 @@
+[package]
+name = "leistungsmonitor"
+version = "1.0.0"
+edition = "2021"
+description = "Sendet CPU-, GPU-, RAM- und FPS-Werte an das ESP32-Leistungsmonitor-Display"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
+nvml-wrapper = "0.13"
+mdns-sd = "0.23"
+if-addrs = "0.16"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
