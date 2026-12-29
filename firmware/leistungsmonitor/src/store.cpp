@@ -26,9 +26,9 @@ void store::begin() {
   if (!deserializeJson(d, prefs.getString("wlan", "[]")))
     for (JsonObject o : d.as<JsonArray>()) list.push_back({o["s"].as<String>(), o["p"].as<String>()});
   pw = prefs.getString("pw", "");
-  if (pw.isEmpty()) {
-    char b[9];
-    snprintf(b, sizeof b, "%08lu", (unsigned long)(esp_random() % 100000000UL));
+  if (pw.length() != 4) {  // auch alte achtstellige Passwörter ersetzen
+    char b[5];
+    snprintf(b, sizeof b, "%04u", (unsigned)(esp_random() % 10000));
     pw = b;
     prefs.putString("pw", pw);
   }

@@ -11,6 +11,7 @@ use std::os::unix::net::{SocketAddr, UnixListener};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 #[derive(serde::Serialize, serde::Deserialize, Default, Clone, PartialEq)]
 #[serde(default)]
@@ -87,6 +88,8 @@ struct App {
     host_edit: String,
     saved: Config,
     note: String,
+    /// Zuletzt kopierter Text und Zeitpunkt, für die Bestätigung am Knopf
+    copied: Option<(String, Instant)>,
     running_twice: bool,
 }
 
@@ -99,6 +102,21 @@ fn opt(v: Option<impl std::fmt::Display>, unit: &str) -> String {
 }
 
 impl App {
+    /// Zeile mit Knopf, der den Text in die Zwischenablage legt und das bestätigt
+    fn copy_row(&mut self, ui: &mut egui::Ui, name: &str, text: &str) {
+        ui.horizontal(|ui| {
+            let done = matches!(&self.copied, Some((t, at)) if t == text && at.elapsed().as_secs() < 2);
+            if ui.button(if done { "Kopiert" } else { "Kopieren" }).clicked() {
+                ui.ctx().copy_text(text.into());
+                self.copied = Some((text.into(), Instant::now()));
+            }
+            if !name.is_empty() {
+                ui.label(name);
+            }
+            ui.monospace(text);
+        });
+    }
+
     fn values(ui: &mut egui::Ui, s: &Sample) {
         egui::Grid::new("werte").num_columns(5).spacing([22.0, 8.0]).striped(true).show(ui, |ui| {
             for h in ["", "Auslastung", "Temperatur", "Leistung", "Lüfter"] {
@@ -161,7 +179,14 @@ impl eframe::App for App {
             if let Status::Connected { hello, ip } = &status {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(format!("Firmware {}", hello.fw)).weak());
-                    ui.hyperlink_to("Einstellungen und Updates öffnen", format!("http://{ip}/"));
+                    if ui.link("Einstellungen und Updates öffnen").clicked() {
+                        match Command::new("xdg-open").arg(format!("http://{ip}/")).spawn() {
+                            Ok(mut c) => {
+                                std::thread::spawn(move || c.wait());
+                            }
+                            Err(_) => self.note = format!("Der Browser ließ sich nicht öffnen. Die Adresse ist http://{ip}/"),
+                        }
+                    }
                 });
             }
             ui.separator();
@@ -190,19 +215,15 @@ impl eframe::App for App {
                 ui.label("Keine unterstützte Grafikkarte gefunden. Bei NVIDIA fehlt meist der offizielle Treiber.");
             }
 
-            ui.collapsing("FPS anzeigen", |ui| {
-                if !fps::Fps::mangohud_installed() {
+            let mangohud = fps::Fps::mangohud_installed();
+            egui::CollapsingHeader::new("FPS anzeigen").default_open(!mangohud).show(ui, |ui| {
+                if !mangohud {
                     ui.label(RichText::new("MangoHud fehlt noch. Installation:").color(AMBER));
-                    ui.monospace("Ubuntu:   sudo apt install mangohud");
-                    ui.monospace("CachyOS:  sudo pacman -S mangohud lib32-mangohud");
+                    self.copy_row(ui, "Ubuntu:", "sudo apt install mangohud");
+                    self.copy_row(ui, "CachyOS:", "sudo pacman -S mangohud lib32-mangohud");
                 }
                 ui.label("In Steam beim Spiel unter Eigenschaften, Startoptionen eintragen:");
-                ui.horizontal(|ui| {
-                    ui.monospace(fps::STEAM_OPTION);
-                    if ui.button("Kopieren").clicked() {
-                        ui.ctx().copy_text(fps::STEAM_OPTION.into());
-                    }
-                });
+                self.copy_row(ui, "", fps::STEAM_OPTION);
             });
             ui.collapsing("Display nicht gefunden?", |ui| {
                 ui.label("Trage die IP-Adresse ein, die das Display auf seiner Info-Seite zeigt. Leer lassen für die automatische Suche.");
@@ -302,6 +323,7 @@ fn main() -> eframe::Result {
                 host_edit: config.host.clone(),
                 saved: config,
                 note,
+                copied: None,
                 running_twice,
             }))
         }),

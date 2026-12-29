@@ -1,11 +1,13 @@
 [package]
 name = "leistungsmonitor"
-version = "1.1.0"
+version = "1.1.1"
 edition = "2021"
 description = "Sendet CPU-, GPU-, RAM- und FPS-Werte an das ESP32-Leistungsmonitor-Display"
 
 [dependencies]
-eframe = { version = "0.38", default-features = false, features = ["glow", "wayland", "x11", "default_fonts"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "clipboard"] }
+# Nur für die Standardfunktionen, darunter die Titelleiste unter GNOME mit Wayland
+winit = "0.30"
 nvml-wrapper = "0.13"
 mdns-sd = "0.23"
 if-addrs = "0.16"

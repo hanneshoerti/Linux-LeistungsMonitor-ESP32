@@ -1,5 +1,6 @@
 #include "web.h"
 #include "board.h"
+#include "login_guard.h"
 #include "page.h"
 #include "pc_link.h"
 #include "store.h"
@@ -14,9 +15,26 @@
 static WebServer server(80);
 static uint32_t restart_at;
 
+static LoginGuard guard;
+
+// Zählt nur Anfragen mit falschem Passwort, nicht den ersten Aufruf ohne Anmeldung
+static bool logged_in() {
+  if (guard.locked(millis())) return false;
+  if (server.authenticate("admin", store::password().c_str())) {
+    guard.success();
+    return true;
+  }
+  if (server.hasHeader("Authorization")) guard.fail(millis());
+  return false;
+}
+
 // Der eigene Header verhindert, dass fremde Webseiten im Browser Befehle auslösen
 static bool allowed(bool change) {
-  if (!server.authenticate("admin", store::password().c_str())) {
+  if (!logged_in()) {
+    if (guard.locked(millis())) {
+      server.send(429, "text/plain; charset=utf-8", "Zu viele Fehlversuche. Bitte später erneut versuchen.");
+      return false;
+    }
     server.requestAuthentication(BASIC_AUTH, "Leistungsmonitor");
     return false;
   }
@@ -88,7 +106,7 @@ static void on_upload() {
   HTTPUpload &u = server.upload();
   if (u.status == UPLOAD_FILE_START) {
     up = {};
-    if (!server.authenticate("admin", store::password().c_str()) || server.header("X-LM") != "1") return;
+    if (!logged_in() || server.header("X-LM") != "1") return;
     up.active = up.ok = true;
     up.total = server.header("X-Size").toInt();
     pc_link::stop();

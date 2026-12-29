@@ -2,6 +2,7 @@
 //   sim bilder <ordner>            alle Ansichten als PPM speichern
 //   sim server <datei.ppm> <sek>   wie das Display auf Port 4210 antworten
 #include "../leistungsmonitor/src/ui.h"
+#include "../leistungsmonitor/src/login_guard.h"
 #include "../leistungsmonitor/src/version.h"
 #include <arpa/inet.h>
 #include <lvgl.h>
@@ -60,8 +61,17 @@ static void a_bright(uint8_t) {}
 #define CHECK(c) do { if (!(c)) { printf("FEHLER Zeile %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
 static int shots(const std::string &dir) {
+  LoginGuard g;
+  for (int k = 0; k < 4; k++) g.fail(1000);
+  CHECK(!g.locked(1000));
+  g.fail(1000);
+  CHECK(g.locked(1000) && g.locked(60999) && !g.locked(61000));
+  g.fail(61000);
+  CHECK(g.locked(180999) && !g.locked(181000));
+  g.success();
+  CHECK(!g.locked(181000));
   DeviceInfo i;
-  strcpy(i.ssid, "FRITZ!Box Büro"); strcpy(i.ip, "192.168.178.42"); strcpy(i.password, "48213907"); strcpy(i.fw, FW_VERSION);
+  strcpy(i.ssid, "FRITZ!Box Büro"); strcpy(i.ip, "192.168.178.42"); strcpy(i.password, "4821"); strcpy(i.fw, FW_VERSION);
   ui_info(i);
   ui_show_dashboard(); run(100); save(dir + "/01-warten.ppm");
   Stats s;

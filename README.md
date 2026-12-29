@@ -79,7 +79,7 @@ sudo rm /etc/udev/rules.d/70-leistungsmonitor.rules
 
 ## 4. Weboberfläche und Updates
 
-Wische am Display auf die zweite Seite. Dort stehen Adresse und Passwort. Öffne die Adresse im Browser und melde dich als `admin` an. Du kannst dort WLANs verwalten, die Helligkeit einstellen und Updates einspielen.
+Wische am Display auf die zweite Seite. Dort stehen Adresse und vierstelliges Passwort. Nach fünf falschen Eingaben ist die Anmeldung kurz gesperrt. Öffne die Adresse im Browser und melde dich als `admin` an. Du kannst dort WLANs verwalten, die Helligkeit einstellen und Updates einspielen.
 
 Für ein Update wählst du `leistungsmonitor-update.bin`. Fremde Dateien lehnt das Display ab. Startet eine neue Firmware nicht richtig, kehrt es zur vorherigen zurück. Lass es deshalb nach einem Update mindestens 20 Sekunden eingeschaltet.
 
